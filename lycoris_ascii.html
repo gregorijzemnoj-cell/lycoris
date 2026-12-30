@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050506">
+<title>LYCORIS — ASCII bloom</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#050506; }
+  body {
+    display:grid; place-items:center; color:#eee;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  main { width:min(100vw, 900px); height:min(100vh, 900px); display:grid; place-items:center; position:relative; }
+  pre {
+    margin:0; white-space:pre; font-size:clamp(7px, 1.55vw, 14px);
+    line-height:1.05; letter-spacing:.02em; text-align:center;
+    color:#e9e4e7; text-shadow:0 0 8px #ff294955, 0 0 22px #b0003444;
+    user-select:none;
+  }
+  .red { color:#ff365e; text-shadow:0 0 7px #ff174f, 0 0 18px #d00046; }
+  .dim { color:#7b3348; }
+  .stem { color:#a4a88c; text-shadow:0 0 8px #78845a66; }
+  .caption {
+    position:absolute; bottom: max(24px, env(safe-area-inset-bottom)); left:0; right:0;
+    text-align:center; color:#5e555b; font-size:10px; letter-spacing:.38em;
+    text-transform:uppercase;
+  }
+  .grain { pointer-events:none; position:fixed; inset:0; opacity:.12;
+    background-image:radial-gradient(#fff 0.45px,transparent .6px); background-size:4px 4px;
+    mix-blend-mode:soft-light;
+  }
+</style>
+</head>
+<body>
+<main>
+  <pre id="flower" aria-label="Анимированный ликорис из символов"></pre>
+  <div class="caption">lycoris radiata · in silence, it blooms</div>
+</main>
+<div class="grain"></div>
+<script>
+(() => {
+  const out = document.getElementById('flower');
+  const W = 65, H = 39;
+  const chars = ['.', ':', '*', '+', '~', '^', '/', '\\', '|'];
+  let start = performance.now();
+
+  function frame(now) {
+    const t = (now - start) / 1000;
+    const grid = Array.from({length:H}, () => Array.from({length:W}, () => ({c:' ', k:''})));
+    const put = (x,y,c,k='') => {
+      x=Math.round(x); y=Math.round(y);
+      if(x>=0&&x<W&&y>=0&&y<H) grid[y][x]={c,k};
+    };
+    const cx=32, cy=13;
+    // Fine, curved stamens radiating from the flower's heart.
+    for(let i=0;i<22;i++) {
+      const a = (i/22)*Math.PI*2 + .10*Math.sin(t*.8+i);
+      const len = 9 + 2*Math.sin(t*1.3+i*.7);
+      for(let s=1;s<=len;s++) {
+        const r=s/len;
+        const bend=Math.sin(r*2.3+t*.9+i)*1.1*r;
+        const x=cx+Math.cos(a)*s + Math.cos(a+Math.PI/2)*bend;
+        const y=cy+Math.sin(a)*s*.48 + Math.sin(a+Math.PI/2)*bend*.48;
+        const flicker=(Math.sin(t*4+i*2+s)+1)/2;
+        put(x,y, s>len-2 ? (flicker>.45?'o':'*') : chars[(i+s)%chars.length], s>len-2?'red':(s%3===0?'dim':'red'));
+      }
+    }
+    // Curled petals, drawn as animated ASCII arcs.
+    for(let p=0;p<6;p++) {
+      const base=p*Math.PI/3 + .12*Math.sin(t*.65+p);
+      for(let s=0;s<31;s++) {
+        const u=s/30;
+        const r=3+u*15;
+        const curl=Math.sin(u*Math.PI*1.4+t*.8+p)*2.4;
+        const a=base + (u-.5)*.95 + curl*.035;
+        const x=cx+Math.cos(a)*r;
+        const y=cy+Math.sin(a)*r*.48 - Math.sin(u*Math.PI)*2.0;
+        const mark = s%5===0 ? '*' : (s%3===0?'/':'.');
+        put(x,y,mark, s%5===0?'red':'dim');
+        if(s%4===0) put(x+Math.cos(a+1.2),y+Math.sin(a+1.2)*.48,'~','red');
+      }
+    }
+    // Stem and two delicate leaves.
+    for(let y=14;y<35;y++) {
+      const sway=Math.sin(t*.8+y*.11)*.7;
+      put(cx+sway,y,'|','stem');
+      if(y>23 && y<32) put(cx-1+sway,y,'/','stem');
+    }
+    for(let s=0;s<13;s++) {
+      const u=s/12, sway=Math.sin(t*.8)*.7;
+      put(cx-1-s*.9+sway,25-Math.sin(u*Math.PI)*3,'_','stem');
+      put(cx+1+s*.85+sway,29-Math.sin(u*Math.PI)*3,'-','stem');
+    }
+    // Sparse drifting particles.
+    for(let i=0;i<18;i++) {
+      const x=(i*17+Math.floor(t*(i%3+1)*2))%W;
+      const y=(i*11+Math.floor(t*(i%4+1)))%H;
+      if(grid[y][x].c===' ') put(x,y,i%3===0?'·':'.','dim');
+    }
+    out.innerHTML=grid.map(row=>row.map(v=>v.k?`<span class="${v.k}">${v.c}</span>`:v.c).join('')).join('\n');
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
